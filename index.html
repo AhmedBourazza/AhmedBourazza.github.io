@@ -50,6 +50,27 @@
     </a>
   </div>
 
+  <!-- AI assistant (shown only when profile.assistantUrl is set) -->
+  <button id="ask-ai" class="ask-ai" hidden aria-controls="chat">
+    <span class="dot"></span>Ask my AI assistant
+  </button>
+  <aside id="chat" class="chat" aria-label="AI assistant">
+    <div class="chat-head">
+      <div>
+        <strong>Ask about Ahmed</strong>
+        <small>AI assistant (Google Gemini) · may make mistakes · please don't share personal data</small>
+      </div>
+      <button class="close" id="chat-close" aria-label="Close">×</button>
+    </div>
+    <div class="chat-log" id="chat-log" aria-live="polite"></div>
+    <div class="chat-suggest" id="chat-suggest"></div>
+    <form class="chat-form" id="chat-form" autocomplete="off">
+      <textarea id="chat-input" rows="1" maxlength="1000" placeholder="Ask a question, in English or French…"></textarea>
+      <button type="submit" class="btn primary" id="chat-send" aria-label="Send">↑</button>
+    </form>
+    <small class="chat-err" id="chat-err"></small>
+  </aside>
+
   <p id="hint" class="hint">Scroll or use the arrow keys to move through the office</p>
 
   <aside id="panel" class="panel" aria-live="polite">

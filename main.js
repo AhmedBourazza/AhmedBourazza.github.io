@@ -562,6 +562,27 @@ const deskX = -0.8, deskZ = -4.35;
     mug.add(hit);
     clickables.push(mug);
   }
+
+  // small smart speaker: opens the AI assistant
+  if (profile.assistantUrl) {
+    const spk = new THREE.Group();
+    cyl(0.055, 0.06, 0.14, std(0x2a2b2e, 0.95), 0, 0.07, 0, spk, 32); // fabric body
+    cyl(0.056, 0.056, 0.008, std(0x1b1c1e, 0.4, 0.5), 0, 0.144, 0, spk, 32); // top
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.042, 0.004, 8, 48),
+      new THREE.MeshBasicMaterial({ color: PAL.accent, toneMapped: false }),
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.149;
+    spk.add(ring);
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.y = 0.07;
+    spk.add(hit);
+    spk.position.set(deskX + 0.5, 0.785, deskZ - 0.32);
+    spk.userData = { action: 'assistant', hover: true };
+    scene.add(spk);
+    clickables.push(spk);
+  }
 }
 
 // ============================================================
@@ -1109,6 +1130,8 @@ canvas.addEventListener('click', () => {
     openPanel(projectHTML(projects[o.userData.index]));
   } else if (o.userData.action === 'about') {
     goTo('apropos');
+  } else if (o.userData.action === 'assistant') {
+    openChat();
   } else if (o.userData.action === 'stats') {
     openStats();
   }
@@ -1118,6 +1141,7 @@ canvas.addEventListener('click', () => {
 let wheelLock = 0;
 window.addEventListener('wheel', (e) => {
   if (document.getElementById('panel').classList.contains('open') && e.target.closest('#panel')) return;
+  if (e.target.closest && e.target.closest('#chat')) return; // scrolling the chat must not move the camera
   const now = performance.now();
   if (now < wheelLock || Math.abs(e.deltaY) < 10) return;
   wheelLock = now + 1200;
@@ -1268,6 +1292,156 @@ panelBody.addEventListener('submit', async (e) => {
   }
 });
 document.querySelectorAll('.nav button').forEach((b) => b.addEventListener('click', () => goTo(b.dataset.go)));
+
+// ---------- AI assistant ----------
+// Talks to the Cloudflare Worker (profile.assistantUrl), which holds the API key.
+// The reply streams in as Server-Sent Events; a trailing [[open:…]] tag lets the
+// assistant move the camera (project, projects wall, about, contact).
+const chat = { history: [], busy: false };
+const chatEl = document.getElementById('chat');
+const chatLog = document.getElementById('chat-log');
+const chatInput = document.getElementById('chat-input');
+const chatErr = document.getElementById('chat-err');
+const SUGGESTIONS = [
+  'What is his background?',
+  'Tell me about his AI projects',
+  'Which technologies did he use at VINCI Energies?',
+  'Is he available, and where?',
+];
+const ACTION_RE = /\[\[open:([a-z]+)(?::(\d+))?\]\]/i;
+
+function openChat() {
+  if (!profile.assistantUrl) return;
+  closePanel();
+  chatEl.classList.add('open');
+  document.getElementById('ask-ai').hidden = true;
+  setTimeout(() => chatInput.focus(), 200);
+}
+function closeChat() {
+  chatEl.classList.remove('open');
+  document.getElementById('ask-ai').hidden = !profile.assistantUrl;
+}
+// tiny, safe Markdown: escape first, then **bold**, lists and links
+function mdLite(text) {
+  const lines = esc(text).split('\n');
+  let html = '', inList = false;
+  for (const raw of lines) {
+    let l = raw.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u.length > 48 ? u.slice(0, 45) + '…' : u}</a>`);
+    if (/^\s*[-•*]\s+/.test(l)) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += `<li>${l.replace(/^\s*[-•*]\s+/, '')}</li>`;
+    } else {
+      if (inList) { html += '</ul>'; inList = false; }
+      if (l.trim()) html += `<p>${l}</p>`;
+    }
+  }
+  return html + (inList ? '</ul>' : '');
+}
+function addBubble(role, text) {
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  div.innerHTML = role === 'user' ? `<p>${esc(text)}</p>` : mdLite(text);
+  chatLog.appendChild(div);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  return div;
+}
+function runAction(kind, n) {
+  kind = (kind || '').toLowerCase();
+  if (window.innerWidth < 760) closeChat(); // on phones, make room for the panel
+  if (kind === 'project' && projects[n]) {
+    goTo('projets');
+    setTimeout(() => openPanel(projectHTML(projects[n])), 900);
+  } else if (kind === 'projects') goTo('projets');
+  else if (kind === 'about') goTo('apropos');
+  else if (kind === 'contact') goTo('contact');
+}
+async function ask(question) {
+  question = question.trim();
+  if (!question || chat.busy) return;
+  chatErr.textContent = '';
+  document.getElementById('chat-suggest').hidden = true;
+  chat.busy = true;
+  document.getElementById('chat-send').disabled = true;
+  chat.history.push({ role: 'user', content: question });
+  addBubble('user', question);
+  const bubble = addBubble('assistant', '');
+  bubble.classList.add('typing');
+  let answer = '';
+  try {
+    const r = await fetch(profile.assistantUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: chat.history.slice(-20) }),
+    });
+    if (r.status === 429) throw new Error('rate');
+    if (!r.ok || !r.body) throw new Error('http');
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '', failed = null;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 2);
+        if (!line.startsWith('data:')) continue;
+        const ev = JSON.parse(line.slice(5));
+        if (ev.t) {
+          answer += ev.t;
+          bubble.classList.remove('typing');
+          bubble.innerHTML = mdLite(answer.replace(/\[\[[^\]]*\]?\]?\s*$/, '').replace(ACTION_RE, ''));
+          chatLog.scrollTop = chatLog.scrollHeight;
+        }
+        if (ev.error) failed = ev.error;
+      }
+    }
+    if (failed && !answer) throw new Error(failed);
+    const m = answer.match(ACTION_RE);
+    const clean = answer.replace(ACTION_RE, '').trim();
+    bubble.innerHTML = mdLite(clean);
+    chat.history.push({ role: 'assistant', content: clean || '…' });
+    if (m) setTimeout(() => runAction(m[1], Number(m[2])), 400);
+  } catch (e) {
+    bubble.remove();
+    chat.history.pop(); // forget the unanswered question
+    chatErr.textContent = e.message === 'rate'
+      ? 'Too many messages in a short time. Please wait a minute and try again.'
+      : "The assistant isn't available right now. You can reach Ahmed through the Contact section.";
+  } finally {
+    chat.busy = false;
+    document.getElementById('chat-send').disabled = false;
+    chatInput.focus();
+  }
+}
+if (profile.assistantUrl) {
+  document.getElementById('ask-ai').hidden = false;
+  document.getElementById('ask-ai').addEventListener('click', openChat);
+  document.getElementById('chat-close').addEventListener('click', closeChat);
+  document.getElementById('chat-suggest').innerHTML = SUGGESTIONS.map((s) => `<button type="button">${esc(s)}</button>`).join('');
+  document.getElementById('chat-suggest').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) ask(b.textContent);
+  });
+  addBubble('assistant', `Hi! I'm ${profile.shortName}'s assistant. Ask me anything about his experience, projects or availability.`);
+  document.getElementById('chat-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = chatInput.value;
+    chatInput.value = '';
+    chatInput.style.height = '';
+    ask(q);
+  });
+  chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('chat-form').requestSubmit(); }
+    if (e.key === 'Escape') closeChat();
+  });
+  chatInput.addEventListener('input', () => {
+    chatInput.style.height = '';
+    chatInput.style.height = Math.min(chatInput.scrollHeight, 120) + 'px';
+  });
+}
 
 // Social links
 document.getElementById('s-github').href = profile.socials.github;

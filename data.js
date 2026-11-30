@@ -82,6 +82,8 @@ export const profile = {
   // After the activation email, you can replace the address below with the random
   // alias FormSubmit gives you, so your email isn't visible in the code.
   contactForm: 'https://formsubmit.co/ajax/ahmed.bourazza.pro@gmail.com',
+  // AI assistant: URL of the Cloudflare Worker (…/chat). Leave empty to hide the assistant.
+  assistantUrl: 'https://ahmed-portfolio-assistant.ahmedbourazza.workers.dev/chat',
   // Visitor counter: your GoatCounter code (the "xxx" in xxx.goatcounter.com).
   // Leave empty to hide the counter.
   goatcounter: 'ahmedbourazza',
