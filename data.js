@@ -37,12 +37,12 @@ export const profile = {
       ],
     },
     {
-      title: 'Versatile Manager',
+      title: 'Software Engineer',
       company: 'Amorino · Le Mans, France',
       missions: [
-        'Created calculation tools to make day-to-day calculations easier.',
-        "Managed staff and tracked the shop's supplies.",
-        'Coordinated with the team and took part in the daily organisation of the shop.',
+        'Developed an internal stock and procurement management tool with real-time tracking of critical thresholds.',
+        'Integrated a conversational AI agent that helps managers forecast demand and optimise orders.',
+        'Set up a message bus to synchronise data between the shops and the central back office.',
       ],
       softSkills: ['Communication', 'Organization', 'Team coordination'],
     },
@@ -51,7 +51,7 @@ export const profile = {
       company: 'OCP · El Jadida, Morocco',
       missions: [
         'Built from scratch an application that lets firefighters inspect safety equipment on tablet and web instead of paper forms.',
-        'Gathered requirements directly in the field, then designed the database and a layered back end.',
+        'Gathered requirements directly in the field, then designed the database and a layered REST API.',
         'Implemented authentication, three permission levels and dashboards, followed by testing and onboarding the teams.',
       ],
     },
