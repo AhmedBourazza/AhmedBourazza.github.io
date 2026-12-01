@@ -67,8 +67,32 @@ function canvasTex(w, h, draw) {
   t.anisotropy = ANISO; // keeps text sharp when a wall is seen at an angle
   return { tex: t, canvas: c, ctx };
 }
+// Crisper text: when a text texture is shown smaller than its resolution, the GPU samples a
+// lower-resolution mipmap and the letters look soft. A small negative LOD bias makes it pick
+// the sharper level (standard trick for text in 3D; negligible cost).
+const MAP_SAMPLE = 'texture2D( map, vMapUv )';
+function sharpText(mat, bias = -0.9) {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      THREE.ShaderChunk.map_fragment.replace(MAP_SAMPLE, `texture2D( map, vMapUv, ${bias.toFixed(2)} )`),
+    );
+  };
+  mat.customProgramCacheKey = () => `sharp${bias}`;
+  return mat;
+}
 // On-demand rendering flag (see frame()): anything that changes the picture calls invalidate()
 let needsRender = true;
+
+// soft radial glow texture, shared by the lamp light pool, the mug steam and the assistant logo
+const glowTex = canvasTex(128, 128, (ctx, w, h) => {
+  const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}).tex;
 const invalidate = () => { needsRender = true; };
 
 // Loads an image and draws it "cover"-cropped into a canvas texture of the size we need,
@@ -143,7 +167,7 @@ function makePlate({ width, height, lines, rule = true, plate = 0x1a1b1d }) {
     });
   });
   // unlit so the lettering reads evenly whatever the lighting on the wall
-  const mat = new THREE.MeshBasicMaterial({ map: t.tex, transparent: true, toneMapped: false });
+  const mat = sharpText(new THREE.MeshBasicMaterial({ map: t.tex, transparent: true, toneMapped: false }));
   mat.color.setScalar(0.95);
   const p = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
   p.position.z = 0.017;
@@ -163,7 +187,7 @@ function makeFrame({ width, height, mat = 0, frame = 0.025, depth = 0.04, unlit 
   if (mat > 0) box(ow, oh, 0.01, std(0xf2efe9, 0.9), 0, 0, -0.005, g);
   // unlit = exact colours and crisp text (used for text panels); lit = realistic prints/photos
   const picMat = unlit
-    ? new THREE.MeshBasicMaterial({ color: 0x2a2b2e, toneMapped: false })
+    ? sharpText(new THREE.MeshBasicMaterial({ color: 0x2a2b2e, toneMapped: false }))
     : new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.55 });
   const pic = new THREE.Mesh(new THREE.PlaneGeometry(width, height), picMat);
   pic.position.z = 0.002;
@@ -494,7 +518,7 @@ const deskX = -0.8, deskZ = -4.35;
       invalidate();
     }
   });
-  const scrMat = new THREE.MeshBasicMaterial({ map: screen.tex });
+  const scrMat = sharpText(new THREE.MeshBasicMaterial({ map: screen.tex }));
   scrMat.color.setScalar(0.85);
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.6), scrMat);
   scr.position.set(deskX - 0.1, 1.33, deskZ - 0.206);
@@ -563,25 +587,65 @@ const deskX = -0.8, deskZ = -4.35;
     clickables.push(mug);
   }
 
-  // small smart speaker: opens the AI assistant
+  // floating assistant logo above the desk: turns slowly, opens the AI assistant
   if (profile.assistantUrl) {
-    const spk = new THREE.Group();
-    cyl(0.055, 0.06, 0.14, std(0x2a2b2e, 0.95), 0, 0.07, 0, spk, 32); // fabric body
-    cyl(0.056, 0.056, 0.008, std(0x1b1c1e, 0.4, 0.5), 0, 0.144, 0, spk, 32); // top
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.042, 0.004, 8, 48),
-      new THREE.MeshBasicMaterial({ color: PAL.accent, toneMapped: false }),
+    const R = 0.09;
+    const logoTex = canvasTex(512, 512, (ctx, w) => {
+      const s = w / 64; // the SVG logo is drawn on a 64x64 grid
+      ctx.scale(s, s);
+      ctx.fillStyle = '#17191c';
+      ctx.beginPath(); ctx.arc(32, 32, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = PAL.accent;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 29, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = PAL.accent;
+      ctx.fill(new Path2D('M32 13c1.8 9.4 7.6 15.2 17 17-9.4 1.8-15.2 7.6-17 17-1.8-9.4-7.6-15.2-17-17 9.4-1.8 15.2-7.6 17-17z'));
+      ctx.fillStyle = PAL.text;
+      ctx.fill(new Path2D('M46 14c.6 3 2.4 4.8 5.4 5.4-3 .6-4.8 2.4-5.4 5.4-.6-3-2.4-4.8-5.4-5.4 3-.6 4.8-2.4 5.4-5.4z'));
+    });
+    const logo = new THREE.Group();
+    const faceMat = sharpText(new THREE.MeshBasicMaterial({ map: logoTex.tex, transparent: true, toneMapped: false }), -0.5);
+    const front = new THREE.Mesh(new THREE.CircleGeometry(R, 48), faceMat);
+    front.position.z = 0.007;
+    const back = front.clone();
+    back.rotation.y = Math.PI;
+    back.position.z = -0.007;
+    const rim = new THREE.Mesh(
+      new THREE.CylinderGeometry(R, R, 0.012, 48, 1, true),
+      new THREE.MeshBasicMaterial({ color: PAL.accent, toneMapped: false, side: THREE.DoubleSide }),
     );
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.149;
-    spk.add(ring);
+    rim.rotation.x = Math.PI / 2;
     const hit = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), new THREE.MeshBasicMaterial({ visible: false }));
-    hit.position.y = 0.07;
-    spk.add(hit);
-    spk.position.set(deskX + 0.5, 0.785, deskZ - 0.32);
-    spk.userData = { action: 'assistant', hover: true };
-    scene.add(spk);
-    clickables.push(spk);
+    logo.add(front, back, rim, hit);
+    // soft glow on the desk under the logo
+    const glowSpot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.16, 32),
+      new THREE.MeshBasicMaterial({ map: glowTex, color: PAL.accent, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    glowSpot.rotation.x = -Math.PI / 2;
+    glowSpot.position.set(deskX + 0.62, 0.787, deskZ + 0.02);
+    scene.add(glowSpot);
+
+    const baseY = 1.0;
+    logo.position.set(deskX + 0.62, baseY, deskZ + 0.02);
+    logo.userData = { action: 'assistant', hover: true };
+    scene.add(logo);
+    clickables.push(logo);
+
+    // gentle spin + bob, only while visible, ~30 updates per second
+    const fr = new THREE.Frustum();
+    const vpm = new THREE.Matrix4();
+    let lastLogo = 0;
+    animated.push((t) => {
+      if (t - lastLogo < 1 / 30) return;
+      vpm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      fr.setFromProjectionMatrix(vpm);
+      if (!fr.containsPoint(logo.position)) return;
+      lastLogo = t;
+      logo.rotation.y = t * 0.9;
+      logo.position.y = baseY + Math.sin(t * 1.6) * 0.018;
+      invalidate();
+    });
   }
 }
 
@@ -618,16 +682,6 @@ const deskX = -0.8, deskZ = -4.35;
 //  Static pieces are merged with the rest of the scene (almost free); the few
 //  moving ones (clock, steam) only update on the monitor's tick, when visible.
 // ============================================================
-// soft radial glow texture, shared by the lamp light pool and the mug steam
-const glowTex = canvasTex(128, 128, (ctx, w, h) => {
-  const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.45, 'rgba(255,255,255,0.35)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-}).tex;
-
 // snake plant in a ceramic pot, back-right corner
 {
   const px = 4.35, pz = -4.35;
@@ -975,7 +1029,7 @@ function updateSteam(t) {
     draw(null);
     if (p.image) loadBitmap(p.image).then((img) => img && (draw(img), img.close && img.close()));
 
-    const mat = new THREE.MeshBasicMaterial({ map: card.tex, toneMapped: false });
+    const mat = sharpText(new THREE.MeshBasicMaterial({ map: card.tex, toneMapped: false }));
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), mat);
     plane.position.z = 0.002;
     g.add(plane);
@@ -1305,7 +1359,7 @@ const chatErr = document.getElementById('chat-err');
 const SUGGESTIONS = [
   'What is his background?',
   'Tell me about his AI projects',
-  'Which technologies did he use at VINCI Energies?',
+  'What did he work on at VINCI Energies?',
   'Is he available, and where?',
 ];
 const ACTION_RE = /\[\[open:([a-z]+)(?::(\d+))?\]\]/i;

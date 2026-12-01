@@ -141,7 +141,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 }
 .ask-ai:hover { border-color: var(--accent); }
 .ask-ai[hidden] { display: none; }
-.ask-ai .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(143, 176, 207, 0.18); }
+.ask-ai { padding: 7px 16px 7px 8px; }
+.ask-ai img { display: block; border-radius: 50%; }
+.chat-title { display: flex; align-items: center; gap: 10px; }
+.chat-title img { display: block; flex-shrink: 0; border-radius: 50%; }
 .chat {
   position: fixed; right: 20px; bottom: 20px; z-index: 7;
   width: min(390px, calc(100vw - 32px)); height: min(580px, calc(100vh - 110px));

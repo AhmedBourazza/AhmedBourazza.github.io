@@ -52,13 +52,16 @@
 
   <!-- AI assistant (shown only when profile.assistantUrl is set) -->
   <button id="ask-ai" class="ask-ai" hidden aria-controls="chat">
-    <span class="dot"></span>Ask my AI assistant
+    <img src="assets/assistant-logo.svg" alt="" width="22" height="22" />Ask my AI assistant
   </button>
   <aside id="chat" class="chat" aria-label="AI assistant">
     <div class="chat-head">
-      <div>
-        <strong>Ask about Ahmed</strong>
-        <small>AI assistant (Google Gemini) · may make mistakes · please don't share personal data</small>
+      <div class="chat-title">
+        <img src="assets/assistant-logo.svg" alt="" width="34" height="34" />
+        <div>
+          <strong>Ask about Ahmed</strong>
+          <small>AI assistant</small>
+        </div>
       </div>
       <button class="close" id="chat-close" aria-label="Close">×</button>
     </div>
