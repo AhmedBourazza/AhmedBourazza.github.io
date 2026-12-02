@@ -97,6 +97,18 @@ export const profile = {
 // Projects are laid out on the wall in 2 rows; the columns adapt to how many there are
 export const projects = [
   {
+    title: 'Réplique',
+    type: 'AI · Language coach',
+    description:
+      'Practise a language by acting out real-life scenes with an AI partner: corrections in red pen, A1 to C1 levels, ' +
+      'live voice calls, spaced-repetition flashcards and an end-of-scene review with a score.',
+    tech: ['ASP.NET Core 9', 'Angular 20', 'PostgreSQL', 'Gemini', 'JWT', 'Docker', 'CI'],
+    color: '#f2643f',
+    image: P + 'replique.webp',
+    link: null,
+    code: 'https://github.com/AhmedBourazza/coach-langues',
+  },
+  {
     title: 'Abandoned Object Detection',
     type: 'AI · Computer vision',
     description:
