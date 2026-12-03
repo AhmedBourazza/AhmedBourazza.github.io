@@ -1224,6 +1224,7 @@ function openPanel(html) {
   panel.scrollTop = 0;
 }
 function closePanel() {
+  panel.querySelectorAll('video').forEach((v) => v.pause());
   panel.classList.remove('open');
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1233,9 +1234,10 @@ function projectHTML(p) {
     <span class="tag">${esc(p.type)}</span>
     <h2>${esc(p.title)}</h2>
     <p>${esc(p.description)}</p>
+    ${p.video ? `<video class="project-video" src="${esc(p.video)}" ${p.poster ? `poster="${esc(p.poster)}"` : ''} controls playsinline preload="none"></video>` : ''}
     <div class="chips">${p.tech.map((t) => `<span>${esc(t)}</span>`).join('')}</div>
     <div class="actions">
-      ${p.link ? `<a class="btn primary" href="${esc(p.link)}" target="_blank" rel="noopener">Watch the demo</a>` : ''}
+      ${p.link ? `<a class="btn primary" href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.linkLabel ?? 'Watch the demo')}</a>` : ''}
       ${p.code ? `<a class="btn${p.link ? '' : ' primary'}" href="${esc(p.code)}" target="_blank" rel="noopener">Source code</a>` : ''}
       <a class="btn" href="${esc(profile.socials.github)}" target="_blank" rel="noopener">GitHub</a>
     </div>`;

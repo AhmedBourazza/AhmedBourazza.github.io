@@ -98,14 +98,19 @@ export const profile = {
 export const projects = [
   {
     title: 'Réplique',
-    type: 'AI · Language coach',
+    type: 'AI · Language coach · Live',
     description:
-      'Practise a language by acting out real-life scenes with an AI partner: corrections in red pen, A1 to C1 levels, ' +
-      'live voice calls, spaced-repetition flashcards and an end-of-scene review with a score.',
-    tech: ['ASP.NET Core 9', 'Angular 20', 'PostgreSQL', 'Gemini', 'JWT', 'Docker', 'CI'],
+      'Speak a new language by playing real-life scenes (restaurant, job interview, doctor…) with an AI partner who stays in character. ' +
+      'Every line is corrected in red ink, you can call your partner live by voice, words go into a spaced-repetition notebook ' +
+      'and each scene ends with a scored review. Site in English, French and Arabic. ' +
+      'Try it in one click, no sign-up (first load can take ~1 min on free hosting).',
+    tech: ['ASP.NET Core 9', 'Angular 20', 'PostgreSQL', 'Gemini Live', 'WebSockets', 'Docker', 'CI'],
     color: '#f2643f',
     image: P + 'replique.webp',
-    link: null,
+    link: 'https://replique-jf4q.onrender.com/',
+    linkLabel: 'Try it live',
+    video: P + 'replique-ad.mp4',
+    poster: P + 'replique-ad-poster.jpg',
     code: 'https://github.com/AhmedBourazza/coach-langues',
   },
   {
