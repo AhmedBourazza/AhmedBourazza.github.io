@@ -107,7 +107,7 @@ export const projects = [
     tech: ['ASP.NET Core 9', 'Angular 20', 'PostgreSQL', 'Gemini Live', 'WebSockets', 'Docker', 'CI'],
     color: '#f2643f',
     image: P + 'replique.webp',
-    link: 'https://replique-jf4q.onrender.com/',
+    link: 'https://replique.web.app/',
     linkLabel: 'Try it live',
     video: P + 'replique-ad.mp4',
     poster: P + 'replique-ad-poster.jpg',
